@@ -11,3 +11,5 @@ out/
 *.pem
 *.key
 *.jsonl
+
+!.env.example

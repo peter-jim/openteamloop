@@ -4,17 +4,33 @@
 
 [English](README.md) · [产品设计和首版验收](docs/product.zh-CN.md) · [MIT 许可](LICENSE)
 
+## 用 GitHub 和 Lark 跑团队日报
+
+在一个已授权的 Lark 私有群里 @ 机器人问「今天谁做了什么」「昨天 alex」「近7天」。日报按人归纳提交和可核实的 PR 活动，附 GitHub 证据。团队可以先在本机查看三个时段，再接入群聊。
+
+```sh
+npm ci --ignore-scripts
+npm run team -- sample
+cp -n .env.example .env
+chmod 600 .env
+# 在 .env 配置 GITHUB_MODE 与 GITHUB_REPOS
+npm run team -- report
+```
+
+打开本机 `local/report.html` 筛选成员和仓库。SSH 模式自动跟踪活跃分支，REST 模式可查评审、PR 和 CI。新建国际版 Lark 应用可运行 `npm run team -- pilot`，先在仅本人和机器人的私有群里验证。正式群接入、自动日报和部署见[团队接入指南](docs/team.md)。默认不开定时推送，群摘要不调用外部模型。
+
 ## 先体验一次决策
 
 虚构案例 LOOP-17 中，同一商品在列表页标注 30 天退货，详情页标注 14 天。会上有人先提议立即修改，随后改口“只查不改”。另一名同事又撤回了“可能已经上线”的判断。系统应保留两处证据，等待负责人确认哪条规则有效。
 
 在本地打开 [public/index.html](public/index.html) 即可体验。可以保持只读，也可以模拟授权、夜间执行、撤回和独立验收。在“交接单”页可以编辑自己的任务，下载一份尚未批准的 JSON。工作台的费用、群聊和补丁都是模拟数据，刷新后重置。
 
-也可以通过 Node.js 22 或以上版本运行，无需安装任何第三方依赖。
+也可以通过 Node.js 22 或以上版本运行。静态演示可以直接打开，完整测试和 Lark 功能需要安装依赖。
 
 ```sh
 git clone https://github.com/peter-jim/openteamloop.git
 cd openteamloop
+npm ci --ignore-scripts
 npm test
 npm start
 ```
@@ -32,4 +48,4 @@ npm start
 
 使用 `node src/inbox.mjs examples/events.json --evidence LOOP-17` 导出带有未审标记的证据。先确认准确性、分享范围和模型服务，再在副本中确认可分享。不要将私聊、原始代码片段或密钥直接发给模型。每次导出的证据编号只在该份快照内有效。
 
-当前版本没有后台常驻进程，聊天渠道使用规范化样例输入。自动监听、实时入会、隔离分支写代码和分发实验属于后续计划。请将工作数据放在 Git 已忽略的 `local/` 目录，提交前运行 `node --test`。
+Lark 问答和定时日报需要单独启动服务。跨渠道任务归并使用规范化样例输入，实时入会、隔离分支写代码和分发实验属于后续计划。请将工作数据放在 Git 已忽略的 `local/` 目录，提交前运行 `node --test`。

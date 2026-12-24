@@ -10,13 +10,14 @@ Use these tools individually. Review each export before passing it to another to
 
 | Entry point | What it does |
 | --- | --- |
+| [GitHub to Lark](team.md) | Private team chat queries, optional daily summaries and a filterable local report. |
 | Local interactive simulation | Illustrates the workflow with fictional data. A change in the demo affects only the simulation. |
 | [Local inbox](inbox.md) | Merges a prepared batch by explicit task ID, removes duplicates and resolves edits and withdrawals. |
 | [Three-role review](agents.md) | Two read-only investigators work in parallel, then a reviewer checks citations and proposes next steps. Live analysis needs an explicit endpoint and operator opt-in. |
 | Read-only GitHub report CLI | Reports visible repository activity within a selected window. A merge alone cannot establish what users see in production. |
 | Manual Paperclip handoff CLI | Lets an operator prepare a handoff and explicitly submit approved work as a backlog issue. The operator checks the destination and outcome. |
 
-Everything below is proposed design or acceptance criteria. Live chat and meeting ingestion, identity resolution, persistent scheduling, overnight coding, and publishing workflows are future work.
+Everything below is proposed design or acceptance criteria. Cross-channel task and meeting ingestion, identity resolution, task scheduling, overnight coding, and publishing workflows are future work.
 
 ## Follow one issue
 

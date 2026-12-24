@@ -8,15 +8,31 @@ Imagine a product listing says “30 days to return” while the detail page say
 
 OpenTeamLoop keeps the conflicting observations, drops the withdrawn claim and stops short of choosing a policy. You can review what each role received before you decide whether to hand work to another system.
 
+## Run a GitHub digest in Lark
+
+Use [the team guide](docs/team.md#english-quick-start) to connect a private internal chat. Mention the bot with `today`, `yesterday alex` or `week`. Inspect an interactive local snapshot first. Replies are in Chinese.
+
+```sh
+npm ci --ignore-scripts
+npm run team -- sample
+cp -n .env.example .env
+chmod 600 .env
+# Set GITHUB_MODE and GITHUB_REPOS in .env
+npm run team -- report
+```
+
+Open `local/report.html` to filter commits by person and repository. SSH mode follows active branches using commit metadata. REST mode adds PRs, checks and reviews. Run `npm run team -- pilot` to register a new Lark app and verify the owner-only test chat. [Existing bots and Feishu](docs/lark-events.md) can use manual configuration. Daily delivery is opt-in. Group summaries make no model calls.
+
 ## Try it offline
 
 Open [public/index.html](public/index.html) **from your local copy** or run the server below. The Chinese demo uses fictional data. Try approving a sample rule, withdrawing it, or following a simulated patch through independent review. The handoff editor can also export your own unapproved draft as JSON.
 
-Node.js 22+ · No package installation, account, model or key required for the local examples.
+Node.js 22+ · The static demo needs no account, model or key. Install dependencies for Lark and the full test suite.
 
 ```sh
 git clone https://github.com/peter-jim/openteamloop.git
 cd openteamloop
+npm ci --ignore-scripts
 npm test
 npm start
 ```
@@ -63,7 +79,7 @@ Each role can use the same model in an independent request. There is no shell ac
 
 ## Scope and contributions
 
-This is an early toolkit. The demo illustrates the proposed workflow. Connecting to live conversations, joining calls, scheduling overnight code changes and publishing content are [planned work](docs/product.md). No third-party service is bundled.
+This is an early toolkit. The demo illustrates the proposed workflow. General chat intake, joining calls, scheduling overnight code changes and publishing content are [planned work](docs/product.md). No third-party service is bundled.
 
 Run `node --test` before a change. Tests use mocked external services and a temporary loopback server. Please use fictional fixtures, document the smallest permissions needed, and test the failure path. Keep working files under the ignored `local/` directory. Never include private logs or real customer data in issues or PRs.
 
