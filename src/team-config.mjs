@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
+import { loadToken } from './github-connect.mjs';
 import { dueDay } from './clock.mjs';
 
 async function optional(path) {
@@ -23,7 +24,7 @@ const split = value => value ? value.split(',').map(s => s.trim()) : [];
 export function sources(env) {
   const mode = env.GITHUB_MODE || 'api';
   const items = split(env.GITHUB_REPOS);
-  if (!['ssh','api','local'].includes(mode) || !items.length || items.length > 12) {
+  if (!['ssh','hybrid','api','local'].includes(mode) || !items.length || items.length > 12) {
     throw new Error('Set GITHUB_MODE and 1–12 GITHUB_REPOS in .env. See .env.example.');
   }
   const repos = new Set();
@@ -37,7 +38,7 @@ export function sources(env) {
       || repos.has(repo.toLowerCase()) || extra.length || branches.length > 5
       || branches.some(b => !/^[\p{L}\p{N}_][\p{L}\p{N}_.\/-]{0,150}$/u.test(b)
           || /\.\.|\/\/|[./]$|\/\.|\.lock(?:\/|$)/i.test(b))
-      || (mode === 'ssh' && branches.length) || (mode === 'local' && branches.length > 1)) {
+      || (['ssh','hybrid'].includes(mode) && branches.length) || (mode === 'local' && branches.length > 1)) {
       throw new Error('Invalid or duplicate repository or branch for GITHUB_MODE. See .env.example.');
     }
     repos.add(repo.toLowerCase());
@@ -54,12 +55,19 @@ export async function config({ env = process.env, directory = 'local', command }
   if (!['true', 'false', '', undefined].includes(settings.TEAM_COMPACT)) {
     throw new Error('TEAM_COMPACT must be true or false.');
   }
+  if (!['true', 'false', '', undefined].includes(settings.TEAM_AI_DAILY)) {
+    throw new Error('TEAM_AI_DAILY must be true or false.');
+  }
   const base = {
+    codexBin: settings.TEAM_CODEX_BIN || '', aiDaily: settings.TEAM_AI_DAILY === 'true',
     directory, timeZone, dailyAt, compact: settings.TEAM_COMPACT === 'true',
     github: command === 'listen' ? [] : sources(settings),
     token: settings.GITHUB_TOKEN, localDir: settings.GITHUB_LOCAL_DIR,
   };
-  if (command === 'preview') return base;
+  if (!base.token && ['api','hybrid'].includes(base.github[0]?.mode) && command !== 'github-connect') {
+    base.token = await loadToken(directory, base.github);
+  }
+  if (['preview', 'github-connect'].includes(command)) return base;
   if (base.github[0]?.mode === 'local') throw new Error('Unpublished Git snapshots are preview-only.');
   const manual = settings.LARK_APP_ID || settings.LARK_APP_SECRET;
   const app = manual ? {

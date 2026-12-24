@@ -40,6 +40,7 @@ function branchList(value) {
 
 function gapReason(raw) {
   const note = typeof raw === 'string' ? raw : '';
+  if (note.startsWith('部分提交保留 Git 署名')) return '部分提交为 Git 署名';
   if (/SSH/i.test(note)) return 'GitHub SSH · 作者为 Git 署名，PR、评审、CI 不可见';
   if (note.includes('活跃分支超过')) return '仅扫描最近的活跃分支';
   if (note.includes('层历史边界')) return '达到历史深度上限，可能遗漏提交';

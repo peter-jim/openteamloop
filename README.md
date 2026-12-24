@@ -21,7 +21,7 @@ chmod 600 .env
 npm run team -- report
 ```
 
-Open `local/report.html` to filter commits by person and repository. SSH mode follows active branches using commit metadata. REST mode adds PRs, checks and reviews. Run `npm run team -- pilot` to register a new Lark app and verify the owner-only test chat. [Existing bots and Feishu](docs/lark-events.md) can use manual configuration. Daily delivery is opt-in. Group summaries make no model calls.
+Open `local/report.html` to filter commits by person and repository. SSH mode follows active branches using commit metadata. REST mode adds PRs, checks and reviews. Run `npm run team -- pilot` to register a new Lark app and verify the owner-only test chat. [Existing bots and Feishu](docs/lark-events.md) can use manual configuration. Hybrid mode combines SSH branch discovery with GitHub API evidence. Connect a read-only token via `npm run team -- github-connect LOGIN`. Review the [data-sharing details](docs/team.md#english-quick-start) before using the optional two-pass Codex brief. Daily delivery and model use are off by default.
 
 ## Try it offline
 

@@ -200,3 +200,34 @@ test('rejects unsafe repository names and invalid windows before making requests
   await assert.rejects(collectActivity(repo, { since, until, branch: ['main', '\nbad'], fetchImpl }), /branch/);
   assert.equal(calls, 0);
 });
+
+test('fine-grained PAT uses only Actions and statuses in the activity window', async () => {
+  const { calls, report } = await scan(path => {
+    if (path === 'pulls') return [pr, { ...pr, number: 10 }];
+    if (path === 'actions/runs') return { workflow_runs: [
+      { id: 1, status: 'completed', conclusion: 'failure', updated_at: recent },
+      { id: 2, status: 'completed', conclusion: 'success', run_started_at: recent, updated_at: later },
+      { id: 3, status: 'in_progress', run_started_at: since.toISOString() },
+    ] };
+    if (path === 'commits/' + sha + '/status') return { statuses: [
+      { context: 'lint', state: 'success', updated_at: until.toISOString() },
+      { context: 'deploy', state: 'error', updated_at: recent },
+      { context: 'approval', state: 'pending', created_at: old },
+    ] };
+  }, { token: 'github_pat_mock_only' });
+  assert.deepEqual(report.gaps, []);
+  assert.deepEqual(report.pulls.map(p => p.checks), ['2 failure, 1 in_progress', '2 failure, 1 in_progress']);
+  assert.equal(calls.filter(c => c.path === 'actions/runs').length, 1);
+  assert.equal(calls.filter(c => c.path.endsWith('/status')).length, 1);
+  assert.ok(!calls.some(c => c.path.endsWith('/check-runs')));
+});
+
+test('CI rate limit stops the entire activity scan', async () => {
+  const { calls, report } = await scan(path => {
+    if (path === 'pulls') return [pr, { ...pr, number: 10, head: { sha: 'b'.repeat(40) } }];
+    if (path === 'actions/runs') return new Response('', { status: 429 });
+  }, { token: 'github_pat_mock_only' });
+  assert.equal(calls.at(-1).path, 'actions/runs');
+  assert.match(report.gaps.join(' '), /rate limit/);
+  assert.ok(report.pulls.every(p => p.checks === 'unknown'));
+});

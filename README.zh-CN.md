@@ -17,7 +17,7 @@ chmod 600 .env
 npm run team -- report
 ```
 
-打开本机 `local/report.html` 筛选成员和仓库。SSH 模式自动跟踪活跃分支，REST 模式可查评审、PR 和 CI。新建国际版 Lark 应用可运行 `npm run team -- pilot`，先在仅本人和机器人的私有群里验证。正式群接入、自动日报和部署见[团队接入指南](docs/team.md)。默认不开定时推送，群摘要不调用外部模型。
+打开本机 `local/report.html` 筛选成员和仓库。SSH 模式自动跟踪活跃分支，REST 模式可查评审、PR 和 CI。新建国际版 Lark 应用可运行 `npm run team -- pilot`，先在仅本人和机器人的私有群里验证。正式群接入、自动日报和部署见[团队接入指南](docs/team.md)。混合模式自动发现活跃分支，再通过 GitHub API 核实账号和 PR 状态。可用 `npm run team -- github-connect LOGIN` 接入只读令牌。定时推送和 Codex 模型分析默认关闭。开启前请核对[数据范围和模型服务](docs/team.md#可选的-codex-研发日报)。
 
 ## 先体验一次决策
 

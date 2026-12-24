@@ -1,80 +1,13 @@
+import { collectCI, githubReader } from './ci-evidence.mjs';
+
 // One bounded, read-only GitHub scan. Branch selection applies to the commit
 // stream only. A PR update is evidence about the PR, not about its author.
-const PAGE_SIZE = 100;
-const MAX_PAGES = 3;
 const MAX_REQUESTS = 30;
 const MAX_REVIEW_LOOKUPS = 15;
 const MAX_SNAPSHOTS = 5;
 const SHA = /^[a-f0-9]{40}$/i;
 const isId = value => Number.isSafeInteger(value) && value > 0;
 const timestamp = value => typeof value === 'string' ? Date.parse(value) : NaN;
-
-function client(repo, token, fetchImpl, signal, gaps) {
-  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenTeamLoop' };
-  if (token) headers.Authorization = 'Bearer ' + token;
-  let remaining = MAX_REQUESTS;
-  let stopped = false;
-
-  async function get(path, label, query = {}) {
-    if (stopped) return;
-    if (signal?.aborted || !remaining) {
-      stopped = true;
-      gaps.add(signal?.aborted ? 'GitHub scan aborted.' : 'GitHub request limit reached (' + MAX_REQUESTS + ').');
-      return;
-    }
-    remaining--;
-    const url = new URL('https://api.github.com/repos/' + repo + '/' + path);
-    url.search = new URLSearchParams(query);
-    const timeout = AbortSignal.timeout(12000);
-    let response;
-    try {
-      response = await fetchImpl(url.href, {
-        method: 'GET', headers, redirect: 'error',
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
-      const header = name => response.headers?.get?.(name);
-      let secondaryLimit = false;
-      if (response.status === 403 && header('x-ratelimit-remaining') !== '0') {
-        secondaryLimit = header('retry-after') != null;
-        if (!secondaryLimit) {
-          const error = await response.json?.().catch(() => null);
-          secondaryLimit = /rate limit|abuse detection/i.test(error?.message);
-        }
-      }
-      if (response.status === 429 || header('x-ratelimit-remaining') === '0' || secondaryLimit) {
-        stopped = true;
-        gaps.add('GitHub rate limit reached. Further requests skipped.');
-      }
-      if (!response.ok) throw new Error();
-      return { data: await response.json(), next: /rel="next"/i.test(header('link') ?? '') };
-    } catch {
-      // Do not echo fetch errors, request headers or upstream error bodies.
-      const reason = Number.isInteger(response?.status) && !response.ok
-        ? 'HTTP ' + response.status : 'network or response error';
-      gaps.add(label + ' unavailable (' + reason + ').');
-    }
-  }
-
-  async function list(path, label, query = {}, { key, done } = {}) {
-    const rows = [];
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const result = await get(path, label, { ...query, page, per_page: PAGE_SIZE });
-      if (!result) break;
-      const items = key ? result.data?.[key] : result.data;
-      if (!Array.isArray(items)) {
-        gaps.add(label + ' returned an invalid response.');
-        break;
-      }
-      rows.push(...items);
-      if (done?.(items) || !items.length) break;
-      // Use Link only as a flag. Build each new URL from the original repo.
-      if (!result.next && !(key && result.data.total_count > rows.length)) break;
-      if (page === MAX_PAGES) gaps.add(label + ' truncated at ' + MAX_PAGES + ' pages.');
-    }
-    return rows;
-  }
-  return { get, list };
-}
 
 function plain(value, token, limit) {
   if (typeof value !== 'string') return '';
@@ -102,7 +35,7 @@ function checkSummary(runs, within) {
   return [...counts].map(([state, count]) => count + ' ' + state).join(', ') || 'unknown';
 }
 
-export async function collectActivity(repo, { since, until, branch, token, fetchImpl = fetch, signal } = {}) {
+export async function collectActivity(repo, { since, until, branch, token, includeCommits = true, fetchImpl = fetch, signal } = {}) {
   if (typeof repo !== 'string' || !/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i.test(repo) || /\/\.{1,2}$/.test(repo)) {
     throw new Error('Expected GitHub repository OWNER/REPO.');
   }
@@ -116,7 +49,10 @@ export async function collectActivity(repo, { since, until, branch, token, fetch
   const start = since.getTime(), end = until.getTime();
   const within = date => timestamp(date) >= start && timestamp(date) < end;
   const gaps = new Set();
-  const { get, list } = client(repo, token, fetchImpl, signal, gaps);
+  const reader = githubReader(repo, { token, fetchImpl, signal, limit: MAX_REQUESTS, gaps });
+  const ci = new Map();
+  const { get } = reader;
+  const list = async (...args) => (await reader.list(...args)).rows;
   const base = 'https://github.com/' + repo;
   const login = user => typeof user?.login === 'string' && /^[a-z\d_-]+(?:\[bot\])?$/i.test(user.login)
     && !(token && user.login.includes(token)) ? user.login : 'unknown';
@@ -144,14 +80,14 @@ export async function collectActivity(repo, { since, until, branch, token, fetch
       }
     }
   }
-  await collectCommits(refs[0], 0);
+  if (includeCommits) await collectCommits(refs[0], 0);
 
   // GitHub sorts by the *latest* update, which can be after the requested day.
   // Keep those candidates to recover earlier opening, merge and review events.
   const raw = await list('pulls', 'PR list',
     { state: 'all', sort: 'updated', direction: 'desc' },
     { done: page => page.some(pr => timestamp(pr?.updated_at) < start) });
-  for (let i = 1; i < refs.length; i++) await collectCommits(refs[i], i);
+  for (let i = 1; includeCommits && i < refs.length; i++) await collectCommits(refs[i], i);
   for (const pr of raw) {
     if (!isId(pr?.number) || !Number.isFinite(timestamp(pr.updated_at))) {
       gaps.add('Skipped malformed PR metadata.');
@@ -204,8 +140,13 @@ export async function collectActivity(repo, { since, until, branch, token, fetch
       !/(^\/|(?:^|\/)\.\.(?:\/|$))/.test(file.filename))
       .sort((a, b) => (b.changes || 0) - (a.changes || 0)).slice(0, 5)
       .map(file => plain(file.filename, token, 180)).filter(Boolean);
-    if (!SHA.test(sha)) {
+    if (typeof sha !== 'string' || !SHA.test(sha)) {
       gaps.add('#' + id + ' missing a valid head SHA.');
+      continue;
+    }
+    if (token?.startsWith('github_pat_')) {
+      if (!ci.has(sha)) ci.set(sha, await collectCI(repo, sha, { reader, token, within, label: '#' + id }));
+      pull.checks = ci.get(sha).checks;
       continue;
     }
     const runs = await list('commits/' + sha + '/check-runs', '#' + id + ' checks',

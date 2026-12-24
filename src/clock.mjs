@@ -78,6 +78,11 @@ async function sweep(directory, now) {
   }
 }
 
+// A read before expensive work is advisory. Only claim() can authorize a send.
+export async function isClaimed(directory, key, now) {
+  return isActive(join(directory, 'claim-' + createHash('sha256').update(key).digest('hex')), now);
+}
+
 // On a local POSIX volume, rename cannot replace a nonempty directory.
 // Publish a complete marker in one step so a crash cannot leave a held lock.
 export async function claim(directory, key, { now = Date.now(), ttlMs = 8 * dayMs } = {}) {

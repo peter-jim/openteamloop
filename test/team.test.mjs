@@ -375,3 +375,47 @@ test('manual apps without a registration require the one-use code and verified p
   assert.equal(settings.pilotOwner, null);
   assert.deepEqual(f.deliveries, []);
 });
+
+test('scheduled pilot analysis is preflighted once, deduplicated and isolated from chat and rebound groups', async t => {
+  const f = await fixture(t);
+  let analyses = 0;
+  const run = options => team({
+    directory: f.directory, timeZone: 'Asia/Shanghai', dailyAt: '09:00', appId: app.appId,
+    appSecret: 'fixtureSecret', chatId, pilotOwner: app.ownerId, token: 'fixtureToken',
+    aiDaily: true, codexBin: '/fake/codex', ...options,
+  }, {
+    client: f.client, now: () => new Date('2026-04-04T01:00Z'), collect: async () => [result],
+    analyze: async (settings, window, rows) => {
+      assert.ok(f.checks.length > 0);
+      assert.equal(rows[0], result);
+      assert.equal(window.since.toISOString(), '2026-04-02T16:00:00.000Z');
+      analyses++;
+      return 'Reviewed summary';
+    },
+  });
+  await run().render('today');
+  assert.equal(analyses, 0);
+  await run().daily();
+  await run().daily();
+  assert.equal(analyses, 1);
+  assert.deepEqual(f.deliveries.map(d => d.text), ['Reviewed summary']);
+  await run({ pilotOwner: null, chatId: 'oc_team' }).daily();
+  await run({ compact: true, chatId: 'oc_small' }).daily();
+  assert.equal(analyses, 1);
+  assert.equal(f.deliveries.length, 3);
+});
+
+test('model failure keeps the scheduled GitHub digest and never forwards diagnostics', async t => {
+  const f = await fixture(t);
+  const runtime = team({
+    directory: f.directory, timeZone: 'Asia/Shanghai', dailyAt: '09:00', appId: app.appId, chatId,
+    pilotOwner: app.ownerId, aiDaily: true, codexBin: '/fake/codex', token: 'sensitiveFixture',
+  }, {
+    now: () => new Date('2026-04-04T01:00Z'), collect: async () => [result],
+    client: f.client, analyze: async () => { throw new Error('sensitiveFixture'); },
+  });
+  await runtime.daily();
+  assert.equal(f.deliveries.length, 1);
+  assert.match(f.deliveries[0].text, /GitHub 进展/);
+  assert.doesNotMatch(f.deliveries[0].text, /sensitiveFixture/);
+});

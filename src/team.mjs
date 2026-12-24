@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { collectActivity } from './activity.mjs';
 import { collectSSH } from './ssh-activity.mjs';
 import { collectLocal } from './local-activity.mjs';
-import { windowFor, dueDay, claim } from './clock.mjs';
+import { windowFor, dueDay, claim, isClaimed } from './clock.mjs';
+import { summarize } from './brief.mjs';
 import { digest } from './digest.mjs';
 import { larkClient } from './lark-api.mjs';
 import { listenLark, parseLark } from './lark-events.mjs';
@@ -13,7 +14,7 @@ import { bindGroup } from './bind.mjs';
 import { config, readProfile } from './team-config.mjs';
 import { registerLark } from './register.mjs';
 
-const usage = 'npm run team -- sample | report | preview [today|yesterday|week] [author] | setup | pilot | bind | doctor | listen | serve | send yesterday --confirm';
+const usage = 'npm run team -- github-connect LOGIN | brief [today|yesterday|week] | evidence [today|yesterday|week] | sample | report | preview [today|yesterday|week] [author] | setup | pilot | bind | doctor | listen | serve | send yesterday --confirm';
 const help = '在这个群里 @ 我，试试「今天谁做了什么」「昨天」「近7天」「今天 alex」或「近7天 作者 张三」。按 GitHub 账号或 Git 署名筛选。数据只覆盖绑定的仓库，未记录不代表没有工作。';
 const periods = ['today', 'yesterday', 'week'];
 const identifier = key => createHash('sha256').update(key).digest('hex').slice(0, 32)
@@ -28,7 +29,11 @@ export async function scan(settings, window) {
       const index = cursor++;
       const { mode, repo, branches } = settings.github[index];
       try {
-        if (mode === 'ssh') {
+        if (mode === 'hybrid') {
+          const { collectHybrid } = await import('./hybrid.mjs');
+          results[index] = await collectHybrid(repo, { ...window, token: settings.token, signal,
+            directory: join(settings.directory, 'cache') });
+        } else if (mode === 'ssh') {
           results[index] = await collectSSH(repo, { ...window, directory: join(settings.directory, 'cache') });
         } else if (mode === 'local') {
           results[index] = await collectLocal(repo, { ...window, directory: settings.localDir, branch: branches[0] });
@@ -77,7 +82,7 @@ export async function setup({
 }
 
 // One process per app. Serialize windows to avoid simultaneous writes to the same bare Git cache.
-export function team(settings, { client, botOpenId, now = () => new Date(), collect = scan } = {}) {
+export function team(settings, { client, botOpenId, now = () => new Date(), collect = scan, analyze = summarize } = {}) {
   const { timeZone, dailyAt, directory, appId, chatId, pilotOwner, compact } = settings;
   const cache = new Map();
   let tail = Promise.resolve();
@@ -130,10 +135,30 @@ export function team(settings, { client, botOpenId, now = () => new Date(), coll
     if (!day || day === sentDay) return;
     busy = true;
     try {
+      const key = 'daily:' + day;
+      if (await isClaimed(join(directory, 'receipts'), keyFor(key), +now())) {
+        sentDay = day;
+        return;
+      }
       const report = await render('yesterday');
       if (report.failed) throw new Error('No GitHub data. Retrying later.');
       if (day !== dueDay(now(), timeZone, dailyAt)) return;
-      const key = 'daily:' + day;
+      // A new group never inherits permission to publish model output.
+      // Reserve a separate analysis slot to bound paid work across retries.
+      if (settings.aiDaily && pilotOwner && !compact && settings.token && settings.codexBin) {
+        await verifyChat(client, chatId, pilotOwner);
+        if (await reserve('ai:' + day)) {
+          try {
+            const text = await analyze(settings, windowFor('yesterday', now(), timeZone), report.rows);
+            if (!text || Buffer.byteLength(text) > 3500 || text.includes(settings.token) ||
+                text.includes(settings.appSecret) || /<\s*at\b/i.test(text)) throw new Error();
+            report.text = text;
+          } catch {
+            console.error('AI analysis unavailable. Using GitHub activity digest.');
+          }
+        }
+      }
+      if (day !== dueDay(now(), timeZone, dailyAt)) return;
       return await deliver(key, report.text, undefined, async () => {
         // Retry read-only preflight failures. Once a send starts its result may be ambiguous.
         const acquired = await reserve(key);
@@ -205,6 +230,27 @@ function sample() {
 }
 
 async function run([command, period, argument, ...extra]) {
+  if (command === 'github-connect' && !argument && !extra.length) {
+    const { connectGitHub } = await import('./github-connect.mjs');
+    const form = await connectGitHub(await config({ command }), period);
+    return console.log('Private GitHub setup (15 minutes)\n' + form.url);
+  }
+  if (['brief','evidence'].includes(command) && !argument && !extra.length && periods.includes(period ?? 'today')) {
+    const settings = await config({ command: 'preview' });
+    if (!settings.token || !['api', 'hybrid'].includes(settings.github[0]?.mode)) {
+      throw new Error('Configure GitHub API or hybrid mode with a read-only token first.');
+    }
+    const window = windowFor(period ?? 'today', new Date(), settings.timeZone);
+    if (command === 'brief') {
+      if (!settings.codexBin) throw new Error('Set TEAM_CODEX_BIN to the absolute path of your signed-in Codex CLI.');
+      return console.log(await summarize(settings, window, await scan(settings, window)));
+    }
+    const { saveEvidence } = await import('./insights.mjs');
+    const result = await saveEvidence(settings, window, await scan(settings, window));
+    console.log('Private local/evidence.json saved. No Lark message sent.', result);
+    if (result.failed) process.exitCode = 1;
+    return;
+  }
   if (extra.length || (!['send','preview'].includes(command) && period != null)) throw new Error(usage);
   if (command === 'sample') return console.log(sample());
   if (command === 'report') return saveReport(await config({ command: 'preview' }));
