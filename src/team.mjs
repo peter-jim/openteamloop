@@ -63,6 +63,7 @@ export async function setup({
   directory = 'local', onLink, register = registerLark, makeClient = larkClient,
 } = {}) {
   const app = await readProfile(directory, 'lark.json') || await register({ directory, onLink });
+  if (!app.ownerId) throw new Error('Existing app detected. Use bind as group owner, then serve.');
   const client = makeClient(app);
   await client.botInfo();
   const prior = await readProfile(directory, 'pilot.json');
@@ -210,8 +211,9 @@ async function run([command, period, argument, ...extra]) {
   if (command === 'bind') {
     const directory = 'local';
     if (await readProfile(directory, 'team.json')) throw new Error('Already paired. Review local/team.json before changing groups.');
-    const app = await readProfile(directory, 'lark.json');
-    if (!app) throw new Error('Run setup first. Manual apps use LARK_CHAT_ID.');
+    const { appId, appSecret, domain } = await config({ directory, command: 'listen' });
+    const saved = await readProfile(directory, 'lark.json');
+    const app = { appId, appSecret, domain, ownerId: saved?.appId === appId ? saved.ownerId : null };
     await bindGroup({ directory, app, client: larkClient(app), verify: verifyChat });
     console.log('Paired. Run doctor and check the audience before starting serve.');
     return;

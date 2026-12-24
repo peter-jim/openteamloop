@@ -68,7 +68,7 @@ export async function config({ env = process.env, directory = 'local', command }
   if (!app?.appId || !app.appSecret) throw new Error('Run setup or configure LARK_APP_ID and LARK_APP_SECRET.');
   const { appId, appSecret, domain } = app;
   if (command === 'listen') return { ...base, appId, appSecret, domain };
-  const bound = !manual && !settings.LARK_CHAT_ID ? await readProfile(directory, 'team.json') : null;
+  const bound = !settings.LARK_CHAT_ID ? await readProfile(directory, 'team.json') : null;
   if (bound && (bound.appId !== appId || !bound.chatId)) throw new Error('Invalid team binding.');
   const pilot = !manual && !settings.LARK_CHAT_ID && !bound ? await readProfile(directory, 'pilot.json') : null;
   if (pilot && (pilot.appId !== appId || !app.ownerId)) throw new Error('Pilot belongs to another app.');

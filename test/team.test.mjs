@@ -351,3 +351,27 @@ test('pairing requires a fresh challenge from the registering owner and redirect
   assert.equal(bound.chatId, 'oc_team');
   assert.equal(bound.pilotOwner, null);
 });
+
+test('manual apps without a registration require the one-use code and verified private group owner', async t => {
+  const { bindGroup } = await import('../src/bind.mjs');
+  const f = await fixture(t);
+  const { directory } = f;
+  const manual = { ...app, ownerId: undefined };
+  let accept;
+  const bindAs = sender => bindGroup({
+    directory, app: manual, client: { ...f.client, async botInfo() { return { openId: botOpenId }; } },
+    listen: async ({ onEvent }) => { accept = onEvent; return { close() {} }; },
+    verify: verifyChat,
+    show(instructions) {
+      const code = instructions.split(' ').at(-1);
+      assert.match(code, /^bind-[a-f0-9]{32}$/);
+      accept(f.event('om_4', code, sender));
+    },
+  });
+  await assert.rejects(bindAs('ou_wrong'), /owner of the target group/);
+  await bindAs(app.ownerId);
+  const settings = await config({ env: { ...env, LARK_APP_ID: app.appId, LARK_APP_SECRET: app.appSecret }, directory, command: 'serve' });
+  assert.equal(settings.chatId, chatId);
+  assert.equal(settings.pilotOwner, null);
+  assert.deepEqual(f.deliveries, []);
+});
