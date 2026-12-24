@@ -1,0 +1,51 @@
+[
+  {
+    "channel": "wechat", "tenant": "demo-shop", "messageId": "w1",
+    "task": "LOOP-17", "visibility": "private", "kind": "product",
+    "text": "Fictional private note. Keep this screenshot out of shared reports."
+  },
+  {
+    "channel": "wechat", "tenant": "demo-shop", "messageId": "w2",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "product",
+    "text": "A shopper reported inconsistent return windows for MOCK-42."
+  },
+  {
+    "channel": "lark", "tenant": "demo-shop", "messageId": "l1",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "product",
+    "text": "Compare the same market and variant. The policy owner has not confirmed the correct return window."
+  },
+  {
+    "channel": "meet", "tenant": "demo-shop", "messageId": "m1",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "product",
+    "text": "Change the listing immediately."
+  },
+  {
+    "channel": "meet", "tenant": "demo-shop", "messageId": "m2", "supersedes": "m1",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "product",
+    "text": "Investigate only. Confirm the rule before proposing any change."
+  },
+  {
+    "channel": "slack", "tenant": "demo-shop", "messageId": "s0",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "engineering",
+    "text": "An unverified patch appears to be live."
+  },
+  {
+    "channel": "slack", "tenant": "demo-shop", "messageId": "s1",
+    "task": "LOOP-17", "withdraws": "s0"
+  },
+  {
+    "channel": "slack", "tenant": "demo-shop", "messageId": "s2",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "engineering",
+    "text": "The detail page for MOCK-42 displays returns within 14 days."
+  },
+  {
+    "channel": "github", "tenant": "demo-shop", "messageId": "g1",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "engineering",
+    "text": "The listing fixture for MOCK-42 displays returns within 30 days. Deployment is unverified."
+  },
+  {
+    "channel": "github", "tenant": "demo-shop", "messageId": "g1",
+    "task": "LOOP-17", "visibility": "shareable", "kind": "engineering",
+    "text": "The listing fixture for MOCK-42 displays returns within 30 days. Deployment is unverified."
+  }
+]

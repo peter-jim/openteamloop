@@ -1,0 +1,16 @@
+{
+  "name": "openteamloop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evidence-led handoffs for humans and AI agents, from chat to review.",
+  "license": "MIT",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "analyze": "node src/agents.mjs",
+    "digest": "node src/github.mjs",
+    "handoff": "node src/paperclip.mjs"
+  }
+}

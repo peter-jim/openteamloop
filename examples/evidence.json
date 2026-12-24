@@ -1,0 +1,21 @@
+{
+  "task": "LOOP-17",
+  "reviewedForSharing": true,
+  "evidence": [
+    {
+      "id": "REQ-1",
+      "kind": "product",
+      "text": "For each item, the product list and detail page must display the same return window. No authoritative number of days has been confirmed."
+    },
+    {
+      "id": "OBS-1",
+      "kind": "engineering",
+      "text": "For item MOCK-42, the product list displays returns within 30 days."
+    },
+    {
+      "id": "OBS-2",
+      "kind": "engineering",
+      "text": "For the same item MOCK-42, the detail page displays returns within 14 days."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenTeamLoop · 工作台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="core.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 16 9 9a5 5 0 1 0 0 14l14-14a5 5 0 1 1 0 14l-3-3" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>OpenTeamLoop</div>
+  <nav aria-label="工作区"><button data-page="work" aria-current="page">工作台</button><button data-page="editor">交接单</button></nav>
+  <span class="mode"><i></i>本地模式</span>
+</div></header>
+<main class="wrap">
+<section id="work">
+  <div class="meta"><span>DEMO SHOP</span><span>/</span><b>LOOP-17</b><span class="chip">模拟案例</span></div>
+  <div class="headline"><h1>统一商品的退货期限</h1><button class="quiet" id="restart">重新演示 ↺</button></div>
+  <p class="subtitle">同一商品的两处说明互相矛盾。先核对来源，规则确认后再动代码。</p>
+  <div class="layout">
+    <div class="left">
+      <section class="panel action" aria-label="当前决定" aria-live="polite">
+        <div class="row"><span id="phase"></span><small class="mono" id="rev"></small></div>
+        <h2 id="question"></h2><p id="context"></p>
+        <div id="compare" hidden><div>商品列表<strong>30 天</strong><small>OBS-1 · MOCK-42</small></div><div>详情页<strong>14 天</strong><small>OBS-2 · MOCK-42</small></div></div>
+        <div id="rule" hidden><label for="days">模拟业务负责人确认</label><select id="days"><option value="">选择已核实的规则</option><option value="30">退货期 30 天</option><option value="14">退货期 14 天</option></select></div>
+        <div id="actions"></div><div id="notice" role="status"></div>
+      </section>
+      <section class="panel agents">
+        <div class="row"><h3>Agent 分工</h3><small>最多 2 路并行</small></div>
+        <div id="roles"></div>
+        <div class="meter"><div class="row"><span>模拟费用 · 按动作计</span><strong id="price" class="mono"></strong></div>
+        <progress id="spend" max="350" value="0" aria-label="模拟费用"></progress></div>
+      </section>
+    </div>
+    <aside class="panel">
+      <div class="row"><h3>任务记录</h3><small>仅示例</small></div>
+      <div class="switch"><button id="sources" aria-pressed="true">来源</button><button id="history" aria-pressed="false">执行记录</button></div>
+      <ol id="feed"></ol>
+      <div class="hint">仅展示可共享摘要。未接入消息、仓库或部署服务。</div>
+    </aside>
+  </div>
+</section>
+<section id="editor" hidden>
+  <div class="meta"><span>LOCAL EXPORT</span><span>/</span><b>JSON</b></div>
+  <h1>准备一份交接单</h1>
+  <p class="subtitle">只在本机生成草稿。先移除私聊、客户信息和凭据，下载后由负责人复核。</p>
+  <form id="form" class="panel">
+    <div class="fields"><label>任务编号<input name="id" value="LOOP-17" pattern="[A-Z][A-Z0-9]{0,15}-[1-9][0-9]{0,11}" required></label>
+    <label>标题<input name="title" maxlength="160" required value="核对商品退货期限"></label></div>
+    <label>任务说明<textarea name="brief" rows="4" required maxlength="4000">同一商品 MOCK-42 的列表显示 30 天，详情页显示 14 天。请只读核查规则依据，不修改页面。</textarea></label>
+    <label>验收条件 · 每行一条，最多 12 条<textarea name="acceptance" required rows="4">附上两个页面的取值来源。
+未得到负责人确认前，将适用规则标为待定。</textarea></label>
+    <div class="row"><small>草稿始终标为未批准 · 刷新后不保留</small><button class="main">下载交接单 ↓</button></div>
+    <p id="message" role="status"></p>
+  </form>
+</section>
+<footer>OpenTeamLoop &nbsp; / &nbsp; 0.1.0 &nbsp; · &nbsp; 所有演示操作均在本地进行，刷新后重置。</footer>
+</main>
+</body>
+</html>

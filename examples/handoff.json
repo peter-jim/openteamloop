@@ -1,0 +1,11 @@
+{
+  "id": "LOOP-17",
+  "revision": 1,
+  "title": "Reconcile the two return windows for MOCK-42",
+  "brief": "The list shows 30 days and the detail page shows 14. Identify the rule owner and compare both sources for the same market and item. Read-only. Do not change either page.",
+  "acceptance": [
+    "Cite the list and detail data sources for MOCK-42.",
+    "Flag the policy as unresolved unless the owner has confirmed a rule version."
+  ],
+  "approved": false
+}
