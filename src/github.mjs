@@ -9,7 +9,12 @@ const USAGE = 'Usage: node src/github.mjs OWNER/REPO [--hours 24]';
 function githubClient(repo, token, fetchImpl, gaps) {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'OpenTeamLoop' };
   if (token) headers.Authorization = 'Bearer ' + token;
+  let rateLimited = false;
   return async function list(path, label, { query = {}, key, until, required = false } = {}) {
+    if (rateLimited) {
+      gaps.add('Further requests skipped after GitHub rate limit.');
+      return [];
+    }
     const rows = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       const url = new URL('https://api.github.com/repos/' + repo + '/' + path);
@@ -28,7 +33,10 @@ function githubClient(repo, token, fetchImpl, gaps) {
         // Never echo upstream bodies, fetch errors, or the request headers.
         const reason = Number.isInteger(response?.status) && !response.ok
           ? 'HTTP ' + response.status : 'network or response error';
-        const message = label + ' unavailable on page ' + page + ' (' + reason + ')';
+        rateLimited = response?.status === 429 ||
+          (response?.status === 403 && response.headers?.get?.('x-ratelimit-remaining') === '0');
+        const hint = rateLimited ? ' GitHub rate limit reached. Retry after reset.' : '';
+        const message = label + ' unavailable on page ' + page + ' (' + reason + ')' + hint;
         if (required && page === 1) throw new Error(message);
         gaps.add(message);
         break;
@@ -161,7 +169,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       token: process.env.GITHUB_TOKEN, hours: value === undefined ? 24 : Number(value),
     }));
   } catch (error) {
-    const safe = error.message === USAGE || /^PR list unavailable on page 1 \((HTTP \d+|network or response error)\)$/.test(error.message);
+    const safe = error.message === USAGE || /^PR list unavailable on page 1 \((HTTP \d+|network or response error)\)( GitHub rate limit reached\. Retry after reset\.)?$/.test(error.message);
     console.error(safe ? error.message : 'GitHub report failed.');
     process.exitCode = 1;
   }

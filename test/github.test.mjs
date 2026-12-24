@@ -91,3 +91,15 @@ test('rejects URLs, malformed slugs and invalid windows before requesting data',
   await assert.rejects(githubReport(repo, { hours: -1, fetchImpl }), /Usage/);
   assert.equal(count, 0);
 });
+
+test('distinguishes exhausted API quota from missing activity and stops expansion', async () => {
+  const limit = () => new Response('private', {status:403, headers:{'X-RateLimit-Remaining':'0'}});
+  await assert.rejects(githubReport(repo,{now,fetchImpl:async () => limit()}), /rate limit reached/);
+  let calls = 0;
+  const report = await githubReport(repo,{now,fetchImpl:async () =>
+    ++calls === 1 ? Response.json([sample]) : limit()});
+  assert.equal(calls,2);
+  assert.match(report,/Coverage gaps/);
+  assert.match(report,/Further requests skipped/);
+  assert.doesNotMatch(report,/private/);
+});

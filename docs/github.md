@@ -30,3 +30,7 @@ const markdown = await githubReport('demo-shop/catalog', {
 ```
 
 The exported function returns a Markdown string asynchronously. Pass `now` and `fetchImpl` to supply a test clock and a simulated GitHub API. Run the offline tests with `node --test test/github.test.mjs`.
+
+## Exhausted quota
+
+An HTTP 429, or a 403 with zero remaining requests, stops further API calls for this report. An unavailable initial list fails the command. A partial report marks coverage gaps. Wait for the rate limit to reset before trying again. A missing report is never evidence of inactivity.
