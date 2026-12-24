@@ -17,6 +17,10 @@ function verificationLink(url) {
 
 async function authorize(lark, onLink) {
   const controller = new AbortController();
+  // Let registerLark remove the reservation if the operator stops the CLI.
+  const cancel = () => controller.abort();
+  process.once('SIGINT', cancel);
+  process.once('SIGTERM', cancel);
   let displayed, result;
   try {
     result = await lark.registerApp({
@@ -42,9 +46,13 @@ async function authorize(lark, onLink) {
     if (!await displayed) throw new Error();
   } catch (error) {
     // SDK/URL errors can include the single-use link and device credentials.
+    if (error?.code === 'abort') throw new Error('Lark registration cancelled.');
     if (error?.code === 'expired_token') throw new Error('Lark verification expired.');
     if (error?.code === 'access_denied') throw new Error('Lark verification was denied.');
     throw new Error('Lark registration failed. Check connectivity and the international Lark account.');
+  } finally {
+    process.off('SIGINT', cancel);
+    process.off('SIGTERM', cancel);
   }
   const { client_id: appId, client_secret: appSecret, user_info: user } = result ?? {};
   const ownerId = user?.open_id;

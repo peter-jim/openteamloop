@@ -136,3 +136,17 @@ test('refuses non-private directories and symbolic links before requesting a new
   await assert.rejects(registerLark({ directory: root, onLink, sdk }), /private directory/);
   assert.equal(onLink.mock.callCount(), 0);
 });
+
+test('interrupting the registration prompt releases its reservation for a fresh link', async t => {
+  const directory = await fixture(t);
+  const before = process.listenerCount('SIGINT');
+  const sdk = { registerApp({ signal }) {
+    return new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject({ code: 'abort' }), { once: true });
+      process.emit('SIGINT');
+    });
+  } };
+  await assert.rejects(registerLark({ directory, onLink() {}, sdk }), /cancelled/);
+  assert.equal(process.listenerCount('SIGINT'), before);
+  assert.deepEqual(await readdir(directory), []);
+});
